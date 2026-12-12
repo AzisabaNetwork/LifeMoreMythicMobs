@@ -7,6 +7,7 @@ import io.lumine.mythic.core.spawning.spawners.MythicSpawner;
 import net.azisaba.lifemoremythicmobs.LifeMoreMythicMobs;
 import net.azisaba.lifemoremythicmobs.gui.SpawnerManagerGUI;
 import net.azisaba.lifemoremythicmobs.util.LegacyText;
+import net.azisaba.lifemoremythicmobs.util.SpawnerFiles;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -24,6 +25,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public class SpawnerManagerListener implements Listener {
@@ -48,11 +50,12 @@ public class SpawnerManagerListener implements Listener {
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         String title = LegacyText.plain(event.getView().title());
-        if (!title.startsWith("スポナー管理") && 
-            !title.startsWith(SpawnerManagerGUI.SPAWNER_LIST_TITLE_PREFIX) && 
+        if (!title.startsWith("スポナー管理") &&
+            !title.startsWith(SpawnerManagerGUI.SPAWNER_LIST_TITLE_PREFIX) &&
             !title.startsWith(SpawnerManagerGUI.DETAIL_TITLE_PREFIX) &&
             !title.startsWith(SpawnerManagerGUI.GROUP_EDIT_TITLE_PREFIX) &&
             !title.startsWith(SpawnerManagerGUI.INDIVIDUAL_EDIT_TITLE_PREFIX) &&
+            !title.startsWith(SpawnerManagerGUI.CONFIRM_DELETE_TITLE_PREFIX) &&
             !title.equals(SpawnerManagerGUI.SELECT_EDIT_TITLE) &&
             !title.equals(SpawnerManagerGUI.CONFIRM_DELETE_SELECTED_TITLE)) {
             return;
@@ -62,265 +65,213 @@ public class SpawnerManagerListener implements Listener {
         Player player = (Player) event.getWhoClicked();
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || clicked.getType() == Material.AIR) return;
-
+        if (clicked.getType() == Material.GRAY_STAINED_GLASS_PANE) return;   // 飾り
         int slot = event.getRawSlot();
+        if (slot >= event.getView().getTopInventory().getSize()) return;    // 自分の持ち物
+
+        UUID id = player.getUniqueId();
 
         if (title.equals(SpawnerManagerGUI.MAIN_TITLE)) {
-            if (slot == 2) {
+            if (slot == 11) {
                 clearSelection(player);
-                currentPage.put(player.getUniqueId(), 0);
+                currentPage.put(id, 0);
                 SpawnerManagerGUI.openWorldList(player, 0);
-            }
-            else if (slot == 6) {
+            } else if (slot == 15) {
                 clearSelection(player);
-                currentPage.put(player.getUniqueId(), 0);
+                currentPage.put(id, 0);
                 SpawnerManagerGUI.openGroupList(player, 0);
+            } else if (slot == 22) {
+                player.closeInventory();
             }
-        } 
-        else if (title.equals(SpawnerManagerGUI.WORLD_LIST_TITLE)) {
+        }
+        else if (title.equals(SpawnerManagerGUI.WORLD_LIST_TITLE) || title.equals(SpawnerManagerGUI.GROUP_LIST_TITLE)) {
+            boolean world = title.equals(SpawnerManagerGUI.WORLD_LIST_TITLE);
             if (slot < 45) {
-                String worldName = LegacyText.plain(clicked.getItemMeta().displayName());
-                currentFilterType.put(player.getUniqueId(), "world");
-                currentFilterValue.put(player.getUniqueId(), worldName);
-                currentPage.put(player.getUniqueId(), 0);
+                if (!SpawnerManagerGUI.hasValue(clicked)) return;
+                String value = SpawnerManagerGUI.valueOf(clicked);
+                currentFilterType.put(id, world ? "world" : "group");
+                currentFilterValue.put(id, value);
+                currentPage.put(id, 0);
                 clearSelection(player);
-                SpawnerManagerGUI.openSpawnerList(player, "world", worldName, 0, getSelected(player), isSelectionMode(player));
-            } else if (slot == 45) {
-                int page = currentPage.getOrDefault(player.getUniqueId(), 0) - 1;
-                if (page >= 0) {
-                    currentPage.put(player.getUniqueId(), page);
-                    SpawnerManagerGUI.openWorldList(player, page);
-                }
-            } else if (slot == 53) {
-                int page = currentPage.getOrDefault(player.getUniqueId(), 0) + 1;
-                currentPage.put(player.getUniqueId(), page);
-                SpawnerManagerGUI.openWorldList(player, page);
-            } else if (slot == 49) {
+                openList(player);
+            } else if (slot == SpawnerManagerGUI.SLOT_PREV || slot == SpawnerManagerGUI.SLOT_NEXT) {
+                int page = Math.max(0, currentPage.getOrDefault(id, 0) + (slot == SpawnerManagerGUI.SLOT_NEXT ? 1 : -1));
+                currentPage.put(id, page);
+                if (world) SpawnerManagerGUI.openWorldList(player, page);
+                else SpawnerManagerGUI.openGroupList(player, page);
+            } else if (slot == SpawnerManagerGUI.SLOT_BACK_LIST) {
                 clearSelection(player);
                 SpawnerManagerGUI.openMain(player);
             }
-        } 
-        else if (title.equals(SpawnerManagerGUI.GROUP_LIST_TITLE)) {
-            if (slot < 45) {
-                String groupName = LegacyText.plain(clicked.getItemMeta().displayName());
-                currentFilterType.put(player.getUniqueId(), "group");
-                currentFilterValue.put(player.getUniqueId(), groupName);
-                currentPage.put(player.getUniqueId(), 0);
-                clearSelection(player);
-                SpawnerManagerGUI.openSpawnerList(player, "group", groupName, 0, getSelected(player), isSelectionMode(player));
-            } else if (slot == 45) {
-                int page = currentPage.getOrDefault(player.getUniqueId(), 0) - 1;
-                if (page >= 0) {
-                    currentPage.put(player.getUniqueId(), page);
-                    SpawnerManagerGUI.openGroupList(player, page);
-                }
-            } else if (slot == 53) {
-                int page = currentPage.getOrDefault(player.getUniqueId(), 0) + 1;
-                currentPage.put(player.getUniqueId(), page);
-                SpawnerManagerGUI.openGroupList(player, page);
-            } else if (slot == 49) {
-                clearSelection(player);
-                SpawnerManagerGUI.openMain(player);
-            }
-        } 
+        }
         else if (title.startsWith(SpawnerManagerGUI.SPAWNER_LIST_TITLE_PREFIX)) {
             if (slot < 45) {
-                String spawnerName = LegacyText.plain(clicked.getItemMeta().displayName());
-                if (spawnerName.startsWith("[選択] ")) {
-                    spawnerName = spawnerName.substring("[選択] ".length());
-                }
-                // 選択モードならトグル
+                if (!SpawnerManagerGUI.hasValue(clicked)) return;
+                String spawnerName = SpawnerManagerGUI.valueOf(clicked);
                 if (isSelectionMode(player)) {
-                    java.util.Set<String> set = getSelected(player);
-                    if (set.contains(spawnerName)) {
-                        set.remove(spawnerName);
-                        player.sendMessage(LegacyText.YELLOW + "選択解除: " + spawnerName + LegacyText.GRAY + " (選択数: " + set.size() + ")");
-                    } else {
-                        set.add(spawnerName);
-                        player.sendMessage(LegacyText.GREEN + "選択: " + spawnerName + LegacyText.GRAY + " (選択数: " + set.size() + ")");
-                    }
-                    SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), currentPage.getOrDefault(player.getUniqueId(), 0), set, true);
+                    Set<String> set = getSelected(player);
+                    if (!set.remove(spawnerName)) set.add(spawnerName);
+                    openList(player);
+                } else if (event.getClick() == ClickType.RIGHT) {
+                    visualizeSpawner(player, spawnerName);
+                } else if (event.getClick() == ClickType.SHIFT_LEFT) {
+                    saveOriginalSettings(player, spawnerName);
+                    SpawnerManagerGUI.openIndividualEdit(player, spawnerName);
                 } else {
-                    if (event.getClick() == ClickType.RIGHT) {
-                        visualizeSpawner(player, spawnerName);
-                    } else if (event.getClick() == ClickType.SHIFT_LEFT) {
-                        saveOriginalSettings(player, spawnerName);
-                        SpawnerManagerGUI.openIndividualEdit(player, spawnerName);
-                    } else {
-                        SpawnerManagerGUI.openDetail(player, spawnerName);
-                    }
+                    SpawnerManagerGUI.openDetail(player, spawnerName);
                 }
-            } else if (slot == 47 && currentFilterType.getOrDefault(player.getUniqueId(), "").equals("group")) {
-                SpawnerManagerGUI.openGroupEdit(player, currentFilterValue.get(player.getUniqueId()));
-            } else if (slot == 46) { // 選択モード切替
-                boolean now = !isSelectionMode(player);
-                selectionMode.put(player.getUniqueId(), now);
-                SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), currentPage.getOrDefault(player.getUniqueId(), 0), getSelected(player), now);
-            } else if (slot == 48) { // 選択一括編集
-                java.util.Set<String> set = getSelected(player);
+            } else if (slot == SpawnerManagerGUI.SLOT_GROUP_EDIT && "group".equals(currentFilterType.get(id))) {
+                SpawnerManagerGUI.openGroupEdit(player, currentFilterValue.get(id));
+            } else if (slot == SpawnerManagerGUI.SLOT_SELECT_MODE) {
+                selectionMode.put(id, !isSelectionMode(player));
+                openList(player);
+            } else if (slot == SpawnerManagerGUI.SLOT_SELECTED_EDIT) {
+                Set<String> set = getSelected(player);
                 if (set.isEmpty()) {
-                    player.sendMessage(LegacyText.RED + "選択されていません。");
+                    player.sendMessage(LegacyText.RED + "まだ何も選んでいません。スポナーをクリックして選んでください。");
                     return;
                 }
                 SpawnerManagerGUI.openSelectedEdit(player, set);
-            } else if (slot == 50) { // 選択一括削除
-                java.util.Set<String> set = getSelected(player);
+            } else if (slot == SpawnerManagerGUI.SLOT_SELECTED_DELETE) {
+                Set<String> set = getSelected(player);
                 if (set.isEmpty()) {
-                    player.sendMessage(LegacyText.RED + "選択されていません。");
+                    player.sendMessage(LegacyText.RED + "まだ何も選んでいません。スポナーをクリックして選んでください。");
                     return;
                 }
-                SpawnerManagerGUI.openConfirmBulkDeleteSelected(player, set.size());
-            } else if (slot == 45) {
-                int page = currentPage.getOrDefault(player.getUniqueId(), 0) - 1;
-                currentPage.put(player.getUniqueId(), page);
-                SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), page, getSelected(player), isSelectionMode(player));
-            } else if (slot == 53) {
-                int page = currentPage.getOrDefault(player.getUniqueId(), 0) + 1;
-                currentPage.put(player.getUniqueId(), page);
-                SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), page, getSelected(player), isSelectionMode(player));
-            } else if (slot == 49) {
+                SpawnerManagerGUI.openConfirmBulkDeleteSelected(player, set);
+            } else if (slot == SpawnerManagerGUI.SLOT_PREV || slot == SpawnerManagerGUI.SLOT_NEXT) {
+                int page = Math.max(0, currentPage.getOrDefault(id, 0) + (slot == SpawnerManagerGUI.SLOT_NEXT ? 1 : -1));
+                currentPage.put(id, page);
+                openList(player);
+            } else if (slot == SpawnerManagerGUI.SLOT_BACK_LIST) {
                 clearSelection(player);
-                SpawnerManagerGUI.openMain(player);
+                if ("group".equals(currentFilterType.get(id))) SpawnerManagerGUI.openGroupList(player, 0);
+                else SpawnerManagerGUI.openWorldList(player, 0);
             }
-        } 
+        }
         else if (title.startsWith(SpawnerManagerGUI.DETAIL_TITLE_PREFIX)) {
             String spawnerName = title.substring(SpawnerManagerGUI.DETAIL_TITLE_PREFIX.length());
-            if (slot == 10) { // Edit
+            if (slot == SpawnerManagerGUI.SLOT_DETAIL_EDIT) {
                 saveOriginalSettings(player, spawnerName);
                 SpawnerManagerGUI.openIndividualEdit(player, spawnerName);
-            } else if (slot == 12) { // Teleport
+            } else if (slot == SpawnerManagerGUI.SLOT_DETAIL_TELEPORT) {
                 MythicSpawner s = MythicBukkit.inst().getSpawnerManager().getSpawnerByName(spawnerName);
                 if (s != null) {
-                    player.teleport(BukkitAdapter.adapt(s.getLocation()));
-                    player.sendMessage(LegacyText.GREEN + "テレポートしました: " + spawnerName);
+                    player.teleport(BukkitAdapter.adapt(s.getLocation()).add(0.5, 1, 0.5));
+                    player.sendMessage(LegacyText.GREEN + "スポナーへ飛びました: " + spawnerName);
                 }
-            } else if (slot == 14) { // Visualize
+            } else if (slot == SpawnerManagerGUI.SLOT_DETAIL_VISUALIZE) {
                 visualizeSpawner(player, spawnerName);
-            } else if (slot == 16) { // Delete
-                player.performCommand("mm spawners remove " + spawnerName);
-                player.sendMessage(LegacyText.RED + "スポナーを削除しました: " + spawnerName);
-                SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), currentPage.getOrDefault(player.getUniqueId(), 0), getSelected(player), isSelectionMode(player));
-            } else if (slot == 22) { // Back
-                SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), currentPage.getOrDefault(player.getUniqueId(), 0), getSelected(player), isSelectionMode(player));
+            } else if (slot == SpawnerManagerGUI.SLOT_DETAIL_DELETE) {
+                SpawnerManagerGUI.openConfirmDelete(player, spawnerName);
+            } else if (slot == SpawnerManagerGUI.SLOT_DETAIL_BACK) {
+                openList(player);
+            }
+        }
+        else if (title.startsWith(SpawnerManagerGUI.CONFIRM_DELETE_TITLE_PREFIX)) {
+            String spawnerName = title.substring(SpawnerManagerGUI.CONFIRM_DELETE_TITLE_PREFIX.length());
+            if (slot == SpawnerManagerGUI.SLOT_CONFIRM_YES) {
+                deleteSpawner(spawnerName);
+                if (MythicBukkit.inst().getSpawnerManager().getSpawnerByName(spawnerName) == null) {
+                    player.sendMessage(LegacyText.RED + "スポナーを削除しました: " + spawnerName);
+                } else {
+                    player.sendMessage(LegacyText.RED + "削除できませんでした: " + spawnerName + "（コンソールを見てください）");
+                }
+                getSelected(player).remove(spawnerName);
+                openList(player);
+            } else if (slot == SpawnerManagerGUI.SLOT_CONFIRM_NO || slot == SpawnerManagerGUI.SLOT_CONFIRM_BACK) {
+                SpawnerManagerGUI.openDetail(player, spawnerName);
+            }
+        }
+        else if (title.equals(SpawnerManagerGUI.CONFIRM_DELETE_SELECTED_TITLE)) {
+            if (slot == SpawnerManagerGUI.SLOT_CONFIRM_YES) {
+                Set<String> set = getSelected(player);
+                if (set.isEmpty()) {
+                    player.sendMessage(LegacyText.RED + "選ばれていません。");
+                    openList(player);
+                    return;
+                }
+                int n = 0;
+                for (String name : new java.util.ArrayList<>(set)) {
+                    deleteSpawner(name);
+                    if (MythicBukkit.inst().getSpawnerManager().getSpawnerByName(name) == null) n++;
+                }
+                player.sendMessage(LegacyText.RED + "選んだ " + n + " 個のスポナーを削除しました。"
+                        + (n < set.size() ? LegacyText.GRAY + "（" + (set.size() - n) + " 個は消せませんでした）" : ""));
+                clearSelection(player);
+                openList(player);
+            } else if (slot == SpawnerManagerGUI.SLOT_CONFIRM_NO || slot == SpawnerManagerGUI.SLOT_CONFIRM_BACK) {
+                openList(player);
             }
         }
         else if (title.startsWith(SpawnerManagerGUI.INDIVIDUAL_EDIT_TITLE_PREFIX)) {
             String spawnerName = title.substring(SpawnerManagerGUI.INDIVIDUAL_EDIT_TITLE_PREFIX.length());
-            if (slot == 22) { // Back
+            if (slot == SpawnerManagerGUI.SLOT_EDIT_BACK) {
                 SpawnerManagerGUI.openDetail(player, spawnerName);
                 return;
             }
-
-            String setting = null;
-            switch (slot) {
-                case 0: setting = "mobtype"; break;
-                case 9: setting = "maxmobs"; break;
-                case 10: setting = "moblevel"; break;
-                case 11: setting = "radius"; break;
-                case 12: setting = "activationrange"; break;
-                case 13: setting = "leashrange"; break;
-                case 14: setting = "cooldown"; break;
-                case 15: setting = "warmup"; break;
-                case 16: setting = "amount"; break;
-            }
-
-            if (setting != null) {
-                if (event.getClick() == ClickType.RIGHT) {
-                    Map<String, String> original = originalIndividualSettings.get(player.getUniqueId());
-                    if (original != null && original.containsKey(setting)) {
-                        String originalValue = original.get(setting);
-                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "mm s set " + spawnerName + " " + setting + " " + originalValue);
-                        player.sendMessage(LegacyText.GREEN + spawnerName + " の " + setting + " を編集前の値 (" + originalValue + ") に戻しました。");
-                        SpawnerManagerGUI.openIndividualEdit(player, spawnerName);
-                    } else {
-                        player.sendMessage(LegacyText.RED + "編集前の値が見つかりません。");
-                    }
-                    return;
+            SpawnerManagerGUI.Setting setting = SpawnerManagerGUI.Setting.bySlot(slot);
+            if (setting == null) return;
+            if (event.getClick() == ClickType.RIGHT) {
+                Map<String, String> original = originalIndividualSettings.get(id);
+                if (original != null && original.containsKey(setting.key)) {
+                    String originalValue = original.get(setting.key);
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "mm s set " + spawnerName + " " + setting.key + " " + originalValue);
+                    player.sendMessage(LegacyText.GREEN + spawnerName + " の「" + setting.label + "」を編集前の値 (" + originalValue + ") に戻しました。");
+                    SpawnerManagerGUI.openIndividualEdit(player, spawnerName);
+                } else {
+                    player.sendMessage(LegacyText.RED + "編集前の値が見つかりません。");
                 }
-
-                pendingIndividualSpawner.put(player.getUniqueId(), spawnerName);
-                pendingIndividualEditSetting.put(player.getUniqueId(), setting);
-                player.closeInventory();
-                player.sendMessage(LegacyText.YELLOW + "変更する値をチャットで入力してください (" + setting + ")");
-                player.sendMessage(LegacyText.GRAY + "キャンセルするには 'cancel' と入力してください。");
+                return;
             }
+            pendingIndividualSpawner.put(id, spawnerName);
+            pendingIndividualEditSetting.put(id, setting.key);
+            askValue(player, setting, "スポナー「" + spawnerName + "」");
         }
         else if (title.startsWith(SpawnerManagerGUI.GROUP_EDIT_TITLE_PREFIX)) {
-            if (slot == 22) { // Back
-                SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), currentPage.getOrDefault(player.getUniqueId(), 0), getSelected(player), isSelectionMode(player));
+            if (slot == SpawnerManagerGUI.SLOT_EDIT_BACK) {
+                openList(player);
                 return;
             }
-
-            String setting = null;
-            switch (slot) {
-                case 0: setting = "mobtype"; break;
-                case 9: setting = "maxmobs"; break;
-                case 10: setting = "moblevel"; break;
-                case 11: setting = "radius"; break;
-                case 12: setting = "activationrange"; break;
-                case 13: setting = "leashrange"; break;
-                case 14: setting = "cooldown"; break;
-                case 15: setting = "warmup"; break;
-                case 16: setting = "amount"; break;
-            }
-
-            if (setting != null) {
-                pendingGroupEditSetting.put(player.getUniqueId(), setting);
-                player.closeInventory();
-                player.sendMessage(LegacyText.YELLOW + "一括変更する値をチャットで入力してください (" + setting + ")");
-                player.sendMessage(LegacyText.GRAY + "キャンセルするには 'cancel' と入力してください。");
-            }
+            SpawnerManagerGUI.Setting setting = SpawnerManagerGUI.Setting.bySlot(slot);
+            if (setting == null) return;
+            pendingGroupEditSetting.put(id, setting.key);
+            askValue(player, setting, "グループ「" + currentFilterValue.get(id) + "」のすべてのスポナー");
         }
         else if (title.equals(SpawnerManagerGUI.SELECT_EDIT_TITLE)) {
-            if (slot == 22) { // Back
-                SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), currentPage.getOrDefault(player.getUniqueId(), 0), getSelected(player), isSelectionMode(player));
+            if (slot == SpawnerManagerGUI.SLOT_EDIT_BACK) {
+                openList(player);
                 return;
             }
-
-            String setting = null;
-            switch (slot) {
-                case 0: setting = "mobtype"; break;
-                case 9: setting = "maxmobs"; break;
-                case 10: setting = "moblevel"; break;
-                case 11: setting = "radius"; break;
-                case 12: setting = "activationrange"; break;
-                case 13: setting = "leashrange"; break;
-                case 14: setting = "cooldown"; break;
-                case 15: setting = "warmup"; break;
-                case 16: setting = "amount"; break;
-            }
-
-            if (setting != null) {
-                pendingSelectedEditSetting.put(player.getUniqueId(), setting);
-                player.closeInventory();
-                player.sendMessage(LegacyText.YELLOW + "一括変更する値をチャットで入力してください (" + setting + ")");
-                player.sendMessage(LegacyText.GRAY + "キャンセルするには 'cancel' と入力してください。");
-            }
+            SpawnerManagerGUI.Setting setting = SpawnerManagerGUI.Setting.bySlot(slot);
+            if (setting == null) return;
+            pendingSelectedEditSetting.put(id, setting.key);
+            askValue(player, setting, "選んだ " + getSelected(player).size() + " 個のスポナー");
         }
-        else if (title.equals(SpawnerManagerGUI.CONFIRM_DELETE_SELECTED_TITLE)) {
-            if (slot == 11) {
-                java.util.Set<String> set = getSelected(player);
-                if (set.isEmpty()) {
-                    player.sendMessage(LegacyText.RED + "選択されていません。");
-                    SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), currentPage.getOrDefault(player.getUniqueId(), 0), set, isSelectionMode(player));
-                    return;
-                }
-                player.closeInventory();
-                new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        for (String name : new java.util.HashSet<>(set)) {
-                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "mm s remove " + name);
-                        }
-                        player.sendMessage(LegacyText.RED + "選択した " + set.size() + " 個のスポナーを削除しました。");
-                        clearSelection(player);
-                        SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), currentPage.getOrDefault(player.getUniqueId(), 0), getSelected(player), isSelectionMode(player));
-                    }
-                }.runTask(plugin);
-            } else if (slot == 15 || slot == 22) {
-                SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(player.getUniqueId()), currentFilterValue.get(player.getUniqueId()), currentPage.getOrDefault(player.getUniqueId(), 0), getSelected(player), isSelectionMode(player));
-            }
-        }
+    }
+
+    private void openList(Player player) {
+        UUID id = player.getUniqueId();
+        SpawnerManagerGUI.openSpawnerList(player, currentFilterType.get(id), currentFilterValue.get(id),
+                currentPage.getOrDefault(id, 0), getSelected(player), isSelectionMode(player));
+    }
+
+    /** mm spawners remove は spawners/（小文字）しか消さないので、Spawners/ の yml も消す */
+    private void deleteSpawner(String name) {
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "mm spawners remove " + name);
+        SpawnerFiles.delete(name, plugin.getLogger());
+    }
+
+    private void askValue(Player player, SpawnerManagerGUI.Setting setting, String target) {
+        player.closeInventory();
+        player.sendMessage(LegacyText.YELLOW + target + " の「" + setting.label + "」を変えます。");
+        player.sendMessage(LegacyText.YELLOW + "新しい値をチャットに入力してください。" + LegacyText.GRAY + "（" + setting.example + "）");
+        player.sendMessage(LegacyText.GRAY + "やめるときは cancel と入力します。");
+    }
+
+    private static String label(String key) {
+        SpawnerManagerGUI.Setting s = SpawnerManagerGUI.Setting.byKey(key);
+        return s == null ? key : s.label;
     }
 
     @EventHandler
@@ -334,121 +285,80 @@ public class SpawnerManagerListener implements Listener {
         }
     }
 
-    // 注意: Bukkit のリスナーはベースの org.bukkit.event.Event では登録できないため、
-    // ここでの Paper 1.19+ の AsyncChatEvent 反映用リフレクションハンドラは削除しました。
-    // 本プラグインは 1.15 系ターゲットのため、従来の AsyncPlayerChatEvent ハンドラ（onChat）で十分に動作します。
-
     // 共通のチャット入力処理。処理した場合 true を返す（元のチャット送信はキャンセルされるべき）。
+    // チャットは別スレッドで届くので、mm コマンドと画面はメインスレッドで動かす。
     private boolean handleChatInput(Player player, String rawMessage) {
-        // どの待機状態でもなければ処理しない
-        boolean waitingIndividual = pendingIndividualEditSetting.containsKey(player.getUniqueId());
-        boolean waitingSelected = pendingSelectedEditSetting.containsKey(player.getUniqueId());
-        boolean waitingGroup = pendingGroupEditSetting.containsKey(player.getUniqueId());
+        UUID id = player.getUniqueId();
+        boolean waitingIndividual = pendingIndividualEditSetting.containsKey(id);
+        boolean waitingSelected = pendingSelectedEditSetting.containsKey(id);
+        boolean waitingGroup = pendingGroupEditSetting.containsKey(id);
         if (!waitingIndividual && !waitingSelected && !waitingGroup) return false;
 
-        String value = rawMessage;
+        String value = rawMessage.trim();
+        boolean cancel = value.equalsIgnoreCase("cancel");
 
         if (waitingIndividual) {
-            String spawnerName = pendingIndividualSpawner.remove(player.getUniqueId());
-            String setting = pendingIndividualEditSetting.remove(player.getUniqueId());
-
-            if (value.equalsIgnoreCase("cancel")) {
-                player.sendMessage(LegacyText.RED + "編集をキャンセルしました。");
-                new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        SpawnerManagerGUI.openIndividualEdit(player, spawnerName);
-                    }
-                }.runTask(plugin);
-                return true;
-            }
-
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "mm s set " + spawnerName + " " + setting + " " + value);
-            player.sendMessage(LegacyText.GREEN + spawnerName + " の " + setting + " を " + value + " に変更しました。");
-
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    SpawnerManagerGUI.openIndividualEdit(player, spawnerName);
+            String spawnerName = pendingIndividualSpawner.remove(id);
+            String setting = pendingIndividualEditSetting.remove(id);
+            runSync(() -> {
+                if (cancel) {
+                    player.sendMessage(LegacyText.RED + "変更をやめました。");
+                } else {
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "mm s set " + spawnerName + " " + setting + " " + value);
+                    player.sendMessage(LegacyText.GREEN + spawnerName + " の「" + label(setting) + "」を " + value + " にしました。");
                 }
-            }.runTask(plugin);
+                SpawnerManagerGUI.openIndividualEdit(player, spawnerName);
+            });
             return true;
         }
 
         if (waitingSelected) {
-            String setting = pendingSelectedEditSetting.remove(player.getUniqueId());
-
-            if (value.equalsIgnoreCase("cancel")) {
-                player.sendMessage(LegacyText.RED + "編集をキャンセルしました。");
-                new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        SpawnerManagerGUI.openSelectedEdit(player, getSelected(player));
-                    }
-                }.runTask(plugin);
-                return true;
-            }
-
-            java.util.Set<String> set = getSelected(player);
-            if (set.isEmpty()) {
-                player.sendMessage(LegacyText.RED + "選択が空です。");
-                return true;
-            }
-
-            player.sendMessage(LegacyText.GREEN + "選択中のスポナー " + set.size() + " 個の " + setting + " を " + value + " に変更しています...");
-            new BukkitRunnable() {
-                @Override
-                public void run() {
+            String setting = pendingSelectedEditSetting.remove(id);
+            Set<String> set = new java.util.HashSet<>(getSelected(player));
+            runSync(() -> {
+                if (cancel) {
+                    player.sendMessage(LegacyText.RED + "変更をやめました。");
+                } else if (set.isEmpty()) {
+                    player.sendMessage(LegacyText.RED + "選ばれていません。");
+                } else {
                     for (String name : set) {
                         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "mm s set " + name + " " + setting + " " + value);
                     }
-                    player.sendMessage(LegacyText.GREEN + "変更が完了しました。");
-                    SpawnerManagerGUI.openSelectedEdit(player, set);
+                    player.sendMessage(LegacyText.GREEN + "選んだ " + set.size() + " 個の「" + label(setting) + "」を " + value + " にしました。");
                 }
-            }.runTask(plugin);
+                SpawnerManagerGUI.openSelectedEdit(player, getSelected(player));
+            });
             return true;
         }
 
-        if (waitingGroup) {
-            String setting = pendingGroupEditSetting.remove(player.getUniqueId());
-
-            if (value.equalsIgnoreCase("cancel")) {
-                player.sendMessage(LegacyText.RED + "編集をキャンセルしました。");
-                new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        SpawnerManagerGUI.openGroupEdit(player, currentFilterValue.get(player.getUniqueId()));
-                    }
-                }.runTask(plugin);
-                return true;
-            }
-
-            String group = currentFilterValue.get(player.getUniqueId());
-            java.util.List<MythicSpawner> spawners = MythicBukkit.inst().getSpawnerManager().getSpawners().stream()
-                    .filter(s -> group.equalsIgnoreCase(s.getGroup()))
-                    .collect(java.util.stream.Collectors.toList());
-
-            if (spawners.isEmpty()) {
-                player.sendMessage(LegacyText.RED + "対象のスポナーが見つかりませんでした。");
-                return true;
-            }
-
-            player.sendMessage(LegacyText.GREEN + group + " グループのスポナー " + spawners.size() + " 個の " + setting + " を " + value + " に変更しています...");
-
-            new BukkitRunnable() {
-                @Override
-                public void run() {
+        String setting = pendingGroupEditSetting.remove(id);
+        String group = currentFilterValue.get(id);
+        runSync(() -> {
+            if (cancel) {
+                player.sendMessage(LegacyText.RED + "変更をやめました。");
+            } else {
+                java.util.List<MythicSpawner> spawners = SpawnerManagerGUI.filtered("group", group);
+                if (spawners.isEmpty()) {
+                    player.sendMessage(LegacyText.RED + "対象のスポナーが見つかりませんでした。");
+                } else {
                     for (MythicSpawner s : spawners) {
                         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "mm s set " + s.getInternalName() + " " + setting + " " + value);
                     }
-                    player.sendMessage(LegacyText.GREEN + "変更が完了しました。");
-                    SpawnerManagerGUI.openGroupEdit(player, group);
+                    player.sendMessage(LegacyText.GREEN + "グループ「" + group + "」の " + spawners.size() + " 個の「" + label(setting) + "」を " + value + " にしました。");
                 }
-            }.runTask(plugin);
-            return true;
-        }
+            }
+            SpawnerManagerGUI.openGroupEdit(player, group);
+        });
+        return true;
+    }
 
-        return false;
+    private void runSync(Runnable r) {
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                r.run();
+            }
+        }.runTask(plugin);
     }
 
     @EventHandler
@@ -492,21 +402,10 @@ public class SpawnerManagerListener implements Listener {
         if (s == null) return;
 
         Map<String, String> settings = new HashMap<>();
-        settings.put("mobtype", s.getTypeName());
-        settings.put("maxmobs", String.valueOf(s.getMaxMobs()));
-        settings.put("moblevel", String.valueOf(s.getMobLevel()));
-        settings.put("radius", String.valueOf(s.getSpawnRadius()));
-        settings.put("activationrange", String.valueOf(s.getActivationRange()));
-        settings.put("leashrange", String.valueOf(s.getLeashRange()));
-        settings.put("cooldown", String.valueOf(s.getCooldownSeconds()));
-        settings.put("warmup", String.valueOf(s.getWarmupSeconds()));
-        
-        String amount = "???";
-        try {
-            java.lang.reflect.Method m = s.getClass().getMethod("getMobsPerSpawn");
-            amount = String.valueOf(m.invoke(s));
-        } catch (Exception ignored) {}
-        settings.put("amount", amount);
+        for (SpawnerManagerGUI.Setting st : SpawnerManagerGUI.Setting.values()) {
+            String v = st.valueOf(s);
+            if (!"???".equals(v)) settings.put(st.key, v);
+        }
 
         originalIndividualSettings.put(player.getUniqueId(), settings);
     }
