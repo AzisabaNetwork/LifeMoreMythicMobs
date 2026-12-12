@@ -134,6 +134,12 @@ public class Register implements Listener {
         if ( mechanic.equalsIgnoreCase("onConsume") || mechanic.equalsIgnoreCase("onConsumeAura") ) {
             e.register(new OnConsumeAuraMechanic(executor, config));
         }
+        if ( mechanic.equalsIgnoreCase("onFish") || mechanic.equalsIgnoreCase("onFishAura") ) {
+            e.register(new OnFishAuraMechanic(executor, config));
+        }
+        if ( mechanic.equalsIgnoreCase("fishingBuff") || mechanic.equalsIgnoreCase("lmFishBuff") ) {
+            e.register(new FishingBuffMechanic(executor, config));
+        }
         if ( mechanic.equalsIgnoreCase("removeCustomAura") || mechanic.equalsIgnoreCase("removeCAura") ) {
             e.register(new RemoveCustomAuraMechanic(executor, config));
         }
@@ -544,6 +550,7 @@ public class Register implements Listener {
         // === IgaCustom conditions ===
         if (condition.equalsIgnoreCase("cuboidCustom")) e.register(new CuboidCustomCondition(config.getLine(), config));
         if (condition.equalsIgnoreCase("notHasAura") || condition.equalsIgnoreCase("nothasaura")) e.register(new NotHasAuraCondition(config));
+        if (condition.equalsIgnoreCase("hasFishBuff")) e.register(new HasFishBuffCondition(config));
         if (condition.equalsIgnoreCase("HasAttribute")) e.register(new HasAttributeCondition(config));
         if (condition.equalsIgnoreCase("NearbyEntity")) e.register(new NearbyEntityCondition(config));
         if (condition.equalsIgnoreCase("ChinChiroMenashi")) e.register(new ChinChiroMenashiCondition(config.getLine(), config));

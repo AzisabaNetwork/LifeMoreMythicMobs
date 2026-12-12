@@ -39,6 +39,9 @@
 | [MMLuckEval](mechanics/MMLuckEval.md) | MMのLuckステータスを使用した計算 |
 | [momentumDash](mechanics/momentumDash.md) | 動いている方向へ押し出す |
 | [nullRecovery](mechanics/nullRecovery.md) | Null値のリカバリ |
+| [fishingBuff](mechanics/fishingBuff.md) | 時間つきの釣りバフ（入れ食い・大漁・経験値）。条件 hasFishBuff |
+| [LMMMFishing](mechanics/lmmmFishing.md) | 釣り竿アイテムの設定で、待ち・寄り・巻ける猶予などを決める |
+| [onFishAura](mechanics/onFishAura.md) | 釣りの場面（投げる・かかる・釣れる・逃げる）でスキルを発火する Aura |
 | [particleverticalring](mechanics/particleverticalring.md) | 垂直リング状のパーティクル |
 | [scaleDamage](mechanics/scaleDamage.md) | この一撃のダメージを倍にする（落下なども） |
 | [scaleHeal](mechanics/scaleHeal.md) | この回復量を倍にする |

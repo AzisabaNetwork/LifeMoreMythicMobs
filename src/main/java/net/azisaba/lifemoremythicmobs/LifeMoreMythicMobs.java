@@ -77,6 +77,7 @@ public final class LifeMoreMythicMobs extends JavaPlugin{
         getServer().getPluginManager().registerEvents(new Register(), this);
         getServer().getPluginManager().registerEvents(new net.azisaba.lifemoremythicmobs.listener.SpawnerToolListener(this), this);
         getServer().getPluginManager().registerEvents(new net.azisaba.lifemoremythicmobs.listener.SpawnerManagerListener(this), this);
+        getServer().getPluginManager().registerEvents(new net.azisaba.lifemoremythicmobs.listener.FishingRodListener(this), this);
         getServer().getPluginManager().registerEvents(new net.azisaba.lifemoremythicmobs.listener.UpgradeListener(this), this);
         getServer().getPluginManager().registerEvents(new BowForceListener(), this);
         getServer().getPluginManager().registerEvents(new JoinListener(this), this);

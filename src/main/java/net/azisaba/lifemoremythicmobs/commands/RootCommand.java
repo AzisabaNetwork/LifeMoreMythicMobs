@@ -28,7 +28,8 @@ public class RootCommand implements TabExecutor {
                 new StatsCommand(plugin),
                 new ReloadFileCommand(plugin),
                 new GetSameItemCommand(plugin),
-                new VariableCommand(plugin)
+                new VariableCommand(plugin),
+                new FishCommand(plugin)
         );
     }
 
