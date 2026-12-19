@@ -3,7 +3,9 @@ package net.azisaba.lifemoremythicmobs.listener;
 import io.lumine.mythic.api.adapters.AbstractEntity;
 import io.lumine.mythic.bukkit.BukkitAdapter;
 import io.lumine.mythic.bukkit.MythicBukkit;
+import io.lumine.mythic.bukkit.events.MythicTriggerEvent;
 import io.lumine.mythic.core.mobs.ActiveMob;
+import io.lumine.mythic.core.skills.triggers.meta.EntityAttackMetadata;
 import io.lumine.mythic.core.skills.variables.VariableManager;
 import io.lumine.mythic.core.skills.variables.VariableScope;
 import net.azisaba.lifemoremythicmobs.mechanic.TypeBuffMechanic;
@@ -84,6 +86,19 @@ public final class MeleeElementListener implements Listener {
                     def.armor(), def.toughness(), false, false);
         }
         event.setDamage(Double.isFinite(damage) ? Math.max(0.0D, damage) : 0.0D);
+    }
+
+    /**
+     * Shows the element to the skills of this hit: MythicMobs leaves {@code <skill.var.damage-type>} unset for melee,
+     * so ~onDamaged / ~onAttack could not tell a FIRE melee hit from a plain one. {@code damage-cause} stays
+     * ENTITY_ATTACK (it is still a melee hit, and {@code damagecause} keeps matching it).
+     */
+    @EventHandler
+    public void onTrigger(MythicTriggerEvent event) {
+        if (!(event.getTriggerMetadata() instanceof EntityAttackMetadata meta) || meta.getEvent() == null) return;
+        String element = ELEMENTS.get(meta.getEvent());
+        if (element == null) return;
+        event.getSkillMetadata().getVariables().putString("damage-type", element.toUpperCase());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

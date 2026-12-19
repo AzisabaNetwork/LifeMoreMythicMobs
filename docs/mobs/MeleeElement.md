@@ -27,6 +27,14 @@ tDamage の属性ダメージと同じ扱いになる。
   (例:`FIRE 0.5` の Mob を FIRE の剣で殴ると半分。`ENTITY_ATTACK` の値は掛からない)
 - 受けたのがプレイヤーなら、HoroloCore の属性防御(装飾品・宝玉・`elemDefBuff`)が効く。計算は mobTDamage と同じ。
 - スキルのダメージ(`damage`・`tDamage`)には影響しない(スキル側の属性を使う)。
+- その殴りで撃たれる `~onDamaged`・`~onAttack` のスキルでは、`<skill.var.damage-type>` が属性名(例:`FIRE`)になる。
+  属性の無い直殴りは今までどおり `UNDEFINED`。`<skill.var.damage-cause>` と `damagecause` 条件は `ENTITY_ATTACK` のまま
+  (直殴りかどうかの見分けはそのまま使える)。
+
+```yaml
+  Skills:
+  - setVar{var=caster.fire_hits;value=1;type=INTEGER} @self ~onDamaged ?stringEquals{val1=<skill.var.damage-type>;val2=FIRE}
+```
 
 ## 注意
 - プレイヤーの場合、見るのは**メインハンド**のアイテムの MMID だけ。
