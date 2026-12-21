@@ -84,7 +84,7 @@ public class AttributeBuffMechanic extends SkillMechanic implements ITargetedEnt
                inst.removeModifier(modKey);
                amount = clampFinite(amount, -1024.0, 1024.0);
                AttributeModifier mod = new AttributeModifier(modKey, amount, op);
-               inst.addModifier(mod);
+               inst.addTransientModifier(mod);
                if (this.log) {
                   IgaDebugLogger.log(this.getClass(), String.format("add %s amount=%.5f op=%s key=%s to=%s", attr.getKey().getKey(), amount, op.name(), key, le.getName()));
                }
