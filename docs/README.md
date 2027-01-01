@@ -45,6 +45,7 @@
 | [particleverticalring](mechanics/particleverticalring.md) | 垂直リング状のパーティクル |
 | [scaleDamage](mechanics/scaleDamage.md) | この一撃のダメージを倍にする（落下なども） |
 | [scaleHeal](mechanics/scaleHeal.md) | この回復量を倍にする |
+| [setDamageModifierAura](mechanics/setDamageModifierAura.md) | 与えるダメージに倍率を掛けるオーラ |
 | [setFirstPersonView](mechanics/setFirstPersonView.md) | 一人称視点の設定 |
 | [SetVarDisplayName](mechanics/SetVarDisplayName.md) | 変数を用いたDisplayNameの設定 |
 | [SetVarLoreLine](mechanics/SetVarLoreLine.md) | 変数を用いたLore行の設定 |
